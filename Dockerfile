@@ -13,6 +13,15 @@
 # written, running the image with --read-only --tmpfs /tmp as uid 1000.
 FROM nginxinc/nginx-unprivileged:1-alpine
 
+# Upgrade the base's Alpine packages at build time (homelab#1697). The moving
+# `1-alpine` tag is republished rarely: on 2026-12-16 it was last built
+# 2026-10-19 and still shipped brotli-libs 1.2.0-r1 (CVE-2026-111497,
+# critical), while Alpine 3.24 had 1.2.1-r0. Without this, a CVE rebuild
+# installs nothing new. Same idea as D-051's `apt-get upgrade` for Debian.
+USER root
+RUN apk upgrade --no-cache
+USER 101
+
 # Serve the calculator at /. Our config replaces the stock default.conf,
 # which carries commented-out PHP/FastCGI blocks we have no use for.
 COPY --chown=101:0 --chmod=644 nginx/default.conf /etc/nginx/conf.d/default.conf
