@@ -70,16 +70,20 @@ jobs:
 
           # The page must actually be the calculator, not nginx's default
           # index — an empty or wrong COPY would still serve a 200.
-          curl -s http://127.0.0.1:18080/ | grep -q 'N Scale' \
+          # Fetch first, then search. `curl | grep -q` under pipefail fails at
+          # random: grep exits at the match and curl dies writing the rest (23).
+          page=$(curl -sf http://127.0.0.1:18080/)
+          headers=$(curl -sfI http://127.0.0.1:18080/)
+          grep -q 'N Scale' <<<"$page" \
             || { echo "::error::served page is not the calculator"; exit 1; }
 
           # UTF-8, asserted two ways. Without a charset the browser guesses
           # Latin-1 and "Prototype → model" renders as "Prototype â†' model",
           # which is a 200 with correct bytes — invisible to every check
           # above. Shipped exactly that way on the first release.
-          curl -sI http://127.0.0.1:18080/ | tr -d '\r' | grep -qi 'content-type:.*charset=utf-8' \
+          grep -qi 'content-type:.*charset=utf-8' <<<"$headers" \
             || { echo "::error::Content-Type is missing charset=utf-8"; exit 1; }
-          curl -s http://127.0.0.1:18080/ | grep -q 'Prototype → model' \
+          grep -q 'Prototype → model' <<<"$page" \
             || { echo "::error::UTF-8 round trip failed — arrow did not survive"; exit 1; }
 
           docker rm -f ci
